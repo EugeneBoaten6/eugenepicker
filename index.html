@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Eugene's Kahoot Picker</title>
+    <style>
+        body {
+            margin: 0;
+            background: radial-gradient(circle, #5b28a8 0%, #46178f 100%);
+            color: white;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .header { text-align: center; margin-bottom: 20px; }
+        h1 { margin: 0; font-size: 2.5rem; text-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+
+        .controls { margin-bottom: 25px; }
+        button {
+            padding: 12px 28px;
+            font-size: 16px;
+            font-weight: bold;
+            border: 2px solid white;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 0 10px;
+            background: transparent;
+            color: white;
+            transition: all 0.3s ease;
+        }
+        button.active { background: #ffeb3b; color: #000; border-color: #ffeb3b; transform: scale(1.1); }
+        button:hover { background: rgba(255,255,255,0.2); }
+
+        .wheel-container {
+            position: relative;
+            width: 500px;
+            height: 500px;
+            user-select: none;
+        }
+
+        /* The Pointer */
+        .pointer {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0; height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 40px solid #ffffff;
+            z-index: 10;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
+        }
+
+        #wheelCanvas {
+            width: 500px;
+            height: 500px;
+            cursor: pointer;
+            border-radius: 50%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+        }
+
+        #result {
+            margin-top: 30px;
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #ffeb3b;
+            text-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            height: 60px;
+            text-align: center;
+        }
+
+        .watermark {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            text-align: right;
+            opacity: 0.7;
+            pointer-events: none;
+        }
+        .wps-text { font-weight: 800; font-size: 14px; letter-spacing: 2px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Eugene's Kahoot Picker</h1>
+        <p style="opacity: 0.8; font-weight: bold;">Worcester Public Schools</p>
+    </div>
+
+    <div class="controls">
+        <button id="btn-game" class="active" onclick="changeMode('game')">Modes</button>
+        <button id="btn-student" onclick="changeMode('student')">Students</button>
+    </div>
+
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <canvas id="wheelCanvas" width="1000" height="1000" onclick="spin()"></canvas>
+    </div>
+
+    <div id="result">Click to Spin!</div>
+
+    <div class="watermark">
+        <div class="wps-text">WORCESTER</div>
+        <div class="wps-text">PUBLIC SCHOOLS</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const resDiv = document.getElementById('result');
+
+        let mode = 'game';
+        let isSpinning = false;
+        let angle = 0;
+        let speed = 0;
+
+        const students = ["Brian", "Ailee", "Janel", "Patrick", "Robert", "Jackson", "Jesiah Logan", "Geordan", "Sheerah", "Bella", "Clark", "Jayce", "Ethan", "Jordan", "Harley", "Aila"];
+        const games = [
+            { name: "Robot Run", weight: 30, color: "#f20505" },
+            { name: "Tower Defense", weight: 25, color: "#05a63f" },
+            { name: "Classic", weight: 20, color: "#1368ce" },
+            { name: "Treasure Hunt", weight: 15, color: "#ffa602" },
+            { name: "Battle Royale", weight: 10, color: "#eb008b" }
+        ];
+
+        function draw() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = centerX - 10;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            let startAngle = angle;
+
+            if (mode === 'game') {
+                games.forEach(g => {
+                    const slice = (g.weight / 100) * 2 * Math.PI;
+                    renderSlice(centerX, centerY, radius, startAngle, startAngle + slice, g.color, g.name);
+                    startAngle += slice;
+                });
+            } else {
+                const slice = (2 * Math.PI) / students.length;
+                const colors = ["#f20505", "#1368ce", "#05a63f", "#ffa602"];
+                students.forEach((name, i) => {
+                    renderSlice(centerX, centerY, radius, startAngle, startAngle + slice, colors[i % colors.length], name);
+                    startAngle += slice;
+                });
+            }
+            
+            // Outer white ring
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            ctx.lineWidth = 15;
+            ctx.strokeStyle = 'white';
+            ctx.stroke();
+        }
+
+        function renderSlice(x, y, rad, start, end, color, text) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.arc(x, y, rad, start, end);
+            ctx.fillStyle = color;
+            ctx.fill();
+            
+            // Slice borders
+            ctx.strokeStyle = "rgba(255,255,255,0.4)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Text
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(start + (end - start) / 2);
+            ctx.textAlign = "right";
+            ctx.fillStyle = "white";
+            ctx.font = "bold 36px Arial"; // High-res font size
+            ctx.shadowBlur = 4;
+            ctx.shadowColor = "black";
+            ctx.fillText(text, rad - 50, 12);
+            ctx.restore();
+        }
+
+        function changeMode(m) {
+            if (isSpinning) return;
+            mode = m;
+            document.getElementById('btn-game').className = m === 'game' ? 'active' : '';
+            document.getElementById('btn-student').className = m === 'student' ? 'active' : '';
+            resDiv.innerText = "Ready!";
+            draw();
+        }
+
+        function spin() {
+            if (isSpinning) return;
+            isSpinning = true;
+            resDiv.innerText = "Spinning...";
+            speed = 0.35 + Math.random() * 0.25;
+            loop();
+        }
+
+        function loop() {
+            if (speed > 0) {
+                angle += speed;
+                speed *= 0.985; // Natural friction
+                draw();
+                
+                if (speed < 0.001) {
+                    speed = 0;
+                    isSpinning = false;
+                    findWinner();
+                } else {
+                    requestAnimationFrame(loop);
+                }
+            }
+        }
+
+        function findWinner() {
+            // Pointer is at top (-90 degrees)
+            let finalAngle = (angle - (3 * Math.PI / 2)) % (2 * Math.PI);
+            if (finalAngle < 0) finalAngle += 2 * Math.PI;
+            
+            // Normalize for the clockwise rotation
+            const target = (2 * Math.PI) - finalAngle;
+            let winner = "";
+
+            if (mode === 'game') {
+                let current = 0;
+                for (let g of games) {
+                    const s = (g.weight / 100) * 2 * Math.PI;
+                    if (target >= current && target < current + s) { winner = g.name; break; }
+                    current += s;
+                }
+            } else {
+                const s = (2 * Math.PI) / students.length;
+                winner = students[Math.floor(target / s)];
+            }
+            resDiv.innerText = "Winner: " + winner;
+        }
+
+        draw();
+    </script>
+</body>
+</html>
